@@ -20,9 +20,10 @@
 
 ## 🎯 How It Works
 1. **Ask the AI** – Describe your development problem or need.
-2. **Receive Smart Suggestions** – AI fetches relevant tools, libraries, and projects.
-3. **Contribute & Discover** – Submit your own projects and vote on others.
-4. **Spotlight Your Project** – Gain extra exposure by featuring your project.
+2. **Retrieve saved project context** – The chatbot searches the user's saved Project Hunt database for matching projects.
+3. **Receive Smart Suggestions** – Gemini generates recommendations using the retrieved projects first, then falls back to outside suggestions only when needed.
+4. **Contribute & Discover** – Submit your own projects and vote on others.
+5. **Spotlight Your Project** – Gain extra exposure by featuring your project.
 
 ## 🤝 Contributing
 We welcome contributions! Feel free to open issues

@@ -4,6 +4,53 @@ import { genSaltSync, hashSync } from "bcrypt-ts";
 
 import prisma from "@/lib/prisma"
 
+type ProjectRecommendationCandidate = {
+    id: string;
+    name: string;
+    creatorName: string;
+    websiteLink: string;
+    description: string | null;
+};
+
+const PROJECT_RAG_STOP_WORDS = new Set([
+    "the", "and", "for", "with", "that", "this", "from", "have", "has", "are", "was", "were",
+    "tool", "tools", "project", "projects", "need", "needs", "please", "find", "best", "good",
+]);
+
+function tokenizeProjectQuery(value: string) {
+    return Array.from(
+        new Set(
+            value
+                .toLowerCase()
+                .split(/[^a-z0-9+#.]+/i)
+                .map((term) => term.trim())
+                .filter((term) => term.length > 1 && !PROJECT_RAG_STOP_WORDS.has(term))
+        )
+    );
+}
+
+function scoreProjectForQuery(project: ProjectRecommendationCandidate, queryTerms: string[]) {
+    if (queryTerms.length === 0) return 0;
+
+    const searchableText = [
+        project.name,
+        project.creatorName,
+        project.websiteLink,
+        project.description ?? "",
+    ].join(" ").toLowerCase();
+
+    return queryTerms.reduce((score, term) => {
+        if (!searchableText.includes(term)) return score;
+
+        const nameBoost = project.name.toLowerCase().includes(term) ? 3 : 0;
+        const creatorBoost = project.creatorName.toLowerCase().includes(term) ? 2 : 0;
+        const urlBoost = project.websiteLink.toLowerCase().includes(term) ? 1 : 0;
+        const descriptionBoost = (project.description ?? "").toLowerCase().includes(term) ? 1 : 0;
+
+        return score + 1 + nameBoost + creatorBoost + urlBoost + descriptionBoost;
+    }, 0);
+}
+
 export async function getUser(email: string){
     try{
         const res = await prisma.user.findFirst({
@@ -265,6 +312,55 @@ export async function getProjectByLink({websiteLink}: {websiteLink: string}){
     } catch (error) {
         // console.log("error fetch project by websitelink")
         throw error;
+    }
+}
+
+export async function getRelevantProjectsForQuery({
+    userId,
+    query,
+    limit = 8,
+}: {
+    userId: string;
+    query: string;
+    limit?: number;
+}) {
+    try {
+        const queryTerms = tokenizeProjectQuery(query);
+        const projects = await prisma.project.findMany({
+            where: {
+                spaces: {
+                    some: {
+                        space: {
+                            userId,
+                        },
+                    },
+                },
+            },
+            select: {
+                id: true,
+                name: true,
+                creatorName: true,
+                websiteLink: true,
+                description: true,
+            },
+            orderBy: {
+                createdAt: "desc",
+            },
+            take: 200,
+        });
+
+        return projects
+            .map((project) => ({
+                ...project,
+                score: scoreProjectForQuery(project, queryTerms),
+            }))
+            .filter((project) => queryTerms.length === 0 || project.score > 0)
+            .sort((a, b) => b.score - a.score)
+            .slice(0, limit)
+            .map(({ score, ...project }) => project);
+    } catch (error) {
+        console.error("Error retrieving RAG project context:", error);
+        return [];
     }
 }
 

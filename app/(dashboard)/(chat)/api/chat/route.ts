@@ -7,7 +7,7 @@ import {
 } from "@/ai/actions";
 import { auth } from "@/app/(auth)/auth";
 // import { generateUUID } from "@/lib/utils";
-import { deleteChatById, getChatById, saveChat } from "@/queries/queries";
+import { deleteChatById, getChatById, getRelevantProjectsForQuery, saveChat } from "@/queries/queries";
 
 export async function POST(request: Request) {
   const { id, messages }: { id: string; messages: Array<Message> } =
@@ -60,12 +60,23 @@ Keep responses concise, informative, and structured.
           execute: async ({ userQuery }) => {
             // Step 1: Refine the query
             const refinedQuery = `${userQuery}`;
+
+            const contextProjects = session.user?.id
+              ? await getRelevantProjectsForQuery({
+                  userId: session.user.id,
+                  query: refinedQuery,
+                })
+              : [];
     
-            // Step 2: Generate an answer based on the refined query
-            const answer = await generateRecommendations({ prompt: refinedQuery });
+            // Step 2: Generate an answer based on the refined query and retrieved project context
+            const answer = await generateRecommendations({
+              prompt: refinedQuery,
+              contextProjects,
+            });
     
             return {
               // refinedQuery,
+              retrievedProjects: contextProjects,
               answer,
             };
           },
