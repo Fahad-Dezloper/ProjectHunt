@@ -5,6 +5,7 @@ import { geminiProModel } from "@/ai";
 import {
   generateRecommendations
 } from "@/ai/actions";
+import { retrieveRelevantContext } from "@/ai/rag";
 import { auth } from "@/app/(auth)/auth";
 // import { generateUUID } from "@/lib/utils";
 import { deleteChatById, getChatById, saveChat } from "@/queries/queries";
